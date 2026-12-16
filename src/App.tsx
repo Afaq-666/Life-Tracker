@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 import Login from './Login'
 import StartDateSetup from './StartDateSetup'
 import Today from './Today'
+import Week from './Week'
 import Header, { HeaderTitle } from './Header'
 import Settings from './Settings'
 import { DEFAULT_TIME_FORMAT, DEFAULT_WEIGHT_UNIT, type AppSettings } from './units'
@@ -90,10 +91,7 @@ function Main({ userId }: { userId: string }) {
           <Today userId={userId} startDate={settings.program_start_date} />
         </div>
         <div hidden={tab !== 'week'}>
-          <Header>
-            <HeaderTitle>Week</HeaderTitle>
-          </Header>
-          <div className="glass rounded-3xl p-5 text-zinc-600">Week screen comes in step 3.</div>
+          <Week userId={userId} settings={settings} active={tab === 'week'} />
         </div>
         <div hidden={tab !== 'analytics'}>
           {showSettings ? (

@@ -24,6 +24,23 @@ export function addDays(iso: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+// Monday of the week (Mon to Sun) containing this date.
+export function weekStartOf(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay() // 0 = Sunday
+  return addDays(iso, -((day + 6) % 7))
+}
+
+// Week 1 is the week containing the program start date.
+export function weekNumber(iso: string, programStart: string): number {
+  const ms = Date.parse(weekStartOf(iso)) - Date.parse(weekStartOf(programStart))
+  return Math.round(ms / (7 * 86_400_000)) + 1
+}
+
+// "Mon 14 Dec to Sun 20 Dec"
+export function formatWeekRange(weekStart: string): string {
+  return `${formatShort(weekStart)} to ${formatShort(addDays(weekStart, 6))}`
+}
+
 // "Thu 17 Dec" for a YYYY-MM-DD date (the date itself, no timezone shift).
 export function formatShort(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
