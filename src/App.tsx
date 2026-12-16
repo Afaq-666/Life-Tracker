@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from './supabase'
+import { isConfigured, supabase } from './supabase'
 import Login from './Login'
 import StartDateSetup from './StartDateSetup'
 import Today from './Today'
@@ -13,6 +13,25 @@ import { DEFAULT_PREFS, type AppSettings } from './units'
 const Analytics = lazy(() => import('./Analytics'))
 
 export default function App() {
+  if (!isConfigured) return <NotConfigured />
+  return <Authed />
+}
+
+function NotConfigured() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-5">
+      <div className="glass rounded-3xl p-6 text-sm text-zinc-700">
+        <h1 className="mb-2 text-lg font-semibold">App not configured</h1>
+        <p>
+          This build has no Supabase settings. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>{' '}
+          as <strong>build</strong> variables in your hosting settings (or in <code>.env</code> locally), then rebuild.
+        </p>
+      </div>
+    </main>
+  )
+}
+
+function Authed() {
   const [session, setSession] = useState<Session | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
 
