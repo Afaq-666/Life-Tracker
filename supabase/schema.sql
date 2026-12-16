@@ -18,6 +18,14 @@ create table if not exists daily_logs (
   unique (user_id, log_date)
 );
 
+-- added later: what was eaten, and how long the deep block lasted
+alter table daily_logs add column if not exists meal_1_note text check (char_length(meal_1_note) <= 200);
+alter table daily_logs add column if not exists meal_2_note text check (char_length(meal_2_note) <= 200);
+alter table daily_logs add column if not exists meal_3_note text check (char_length(meal_3_note) <= 200);
+alter table daily_logs add column if not exists snack_note text check (char_length(snack_note) <= 200);
+alter table daily_logs add column if not exists deep_block_minutes smallint
+  check (deep_block_minutes between 1 and 1440);
+
 -- weekly log, week_start is always a Monday
 create table if not exists weekly_logs (
   id uuid primary key default gen_random_uuid(),
@@ -36,6 +44,12 @@ create table if not exists settings (
   program_start_date date not null,
   timezone text not null default 'Asia/Karachi'
 );
+
+-- display preferences; the database always stores kg and 24h times
+alter table settings add column if not exists weight_unit text not null default 'kg'
+  check (weight_unit in ('kg', 'lb'));
+alter table settings add column if not exists time_format text not null default '24h'
+  check (time_format in ('24h', '12h'));
 
 -- keep updated_at current
 create or replace function set_updated_at() returns trigger as $$

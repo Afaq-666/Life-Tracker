@@ -3,7 +3,10 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import Login from './Login'
 import StartDateSetup from './StartDateSetup'
-import { formatShort, todayISO } from './dates'
+import Today from './Today'
+import Header, { HeaderTitle } from './Header'
+import Settings from './Settings'
+import { DEFAULT_TIME_FORMAT, DEFAULT_WEIGHT_UNIT, type AppSettings } from './units'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -21,27 +24,31 @@ export default function App() {
   if (!authChecked) return <p className="p-6 text-zinc-500">Loading…</p>
   if (!session) return <Login />
   // key resets all screen state if a different user logs in.
-  return <Main key={session.user.id} />
+  return <Main key={session.user.id} userId={session.user.id} />
 }
 
 type Tab = 'today' | 'week' | 'analytics'
 
-function Main() {
-  const [startDate, setStartDate] = useState<string | null>(null)
+function Main({ userId }: { userId: string }) {
+  const [settings, setSettings] = useState<AppSettings | null>(null)
   const [status, setStatus] = useState<'loading' | 'missing' | 'ready' | 'error'>('loading')
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('today')
+  const [showSettings, setShowSettings] = useState(false)
 
   async function loadSettings() {
     setStatus('loading')
-    const { data, error } = await supabase.from('settings').select('program_start_date').maybeSingle()
+    const { data, error } = await supabase
+      .from('settings')
+      .select('program_start_date, weight_unit, time_format')
+      .maybeSingle()
     if (error) {
       setError(error.message)
       setStatus('error')
     } else if (!data) {
       setStatus('missing')
     } else {
-      setStartDate(data.program_start_date)
+      setSettings(data as AppSettings)
       setStatus('ready')
     }
   }
@@ -63,57 +70,59 @@ function Main() {
       </main>
     )
   }
-  if (status === 'missing' || !startDate) {
+  if (status === 'missing' || !settings) {
     return (
       <StartDateSetup
         onSaved={(d) => {
-          setStartDate(d)
+          setSettings({ program_start_date: d, weight_unit: DEFAULT_WEIGHT_UNIT, time_format: DEFAULT_TIME_FORMAT })
           setStatus('ready')
         }}
       />
     )
   }
 
-  const titles: Record<Tab, string> = { today: 'Today', week: 'Week', analytics: 'Analytics' }
-  // Steps 2 and 3 will feed the selected date / week into the header subtitle.
-  const subtitle = tab === 'today' ? formatShort(todayISO()) : undefined
-
+  // All tabs stay mounted (just hidden) so switching tabs never loses unsaved input.
   return (
     <div className="min-h-dvh">
-      <Header title={titles[tab]} subtitle={subtitle} />
       {/* Top and bottom padding clear the floating header and tab pill. */}
-      <main className="mx-auto w-full max-w-md px-4 pt-[calc(env(safe-area-inset-top)+5rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]">
-        {tab === 'today' && (
-          <div className="glass rounded-3xl p-5 text-zinc-600">
-            Today screen comes in step 2. Program start: {formatShort(startDate)}
-          </div>
-        )}
-        {tab === 'week' && <div className="glass rounded-3xl p-5 text-zinc-600">Week screen comes in step 3.</div>}
-        {tab === 'analytics' && (
-          <div>
-            <div className="glass rounded-3xl p-5 text-zinc-600">Analytics comes in step 4.</div>
-            <footer className="mt-10 text-center">
-              <button onClick={() => supabase.auth.signOut()} className="p-3 text-sm text-zinc-500 underline">
-                Log out
-              </button>
-            </footer>
-          </div>
-        )}
+      <main className="mx-auto w-full max-w-md px-4 pt-[calc(env(safe-area-inset-top)+5rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)]">
+        <div hidden={tab !== 'today'}>
+          <Today userId={userId} startDate={settings.program_start_date} />
+        </div>
+        <div hidden={tab !== 'week'}>
+          <Header>
+            <HeaderTitle>Week</HeaderTitle>
+          </Header>
+          <div className="glass rounded-3xl p-5 text-zinc-600">Week screen comes in step 3.</div>
+        </div>
+        <div hidden={tab !== 'analytics'}>
+          {showSettings ? (
+            <Settings
+              userId={userId}
+              settings={settings}
+              onSaved={setSettings}
+              onClose={() => setShowSettings(false)}
+            />
+          ) : (
+            <>
+              <Header>
+                <HeaderTitle>Analytics</HeaderTitle>
+              </Header>
+              <div className="glass rounded-3xl p-5 text-zinc-600">Analytics comes in step 4.</div>
+              <footer className="mt-10 flex justify-center gap-2 text-sm text-zinc-500">
+                <button onClick={() => setShowSettings(true)} className="p-3 underline">
+                  Settings
+                </button>
+                <button onClick={() => supabase.auth.signOut()} className="p-3 underline">
+                  Log out
+                </button>
+              </footer>
+            </>
+          )}
+        </div>
       </main>
       <TabBar tab={tab} onChange={setTab} />
     </div>
-  )
-}
-
-// Floating glass pill, centred at the top.
-function Header({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <header className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-10 flex justify-center">
-      <div className="glass pointer-events-auto flex h-11 items-center gap-2 rounded-full px-5">
-        <span className="font-semibold">{title}</span>
-        {subtitle && <span className="text-zinc-500">· {subtitle}</span>}
-      </div>
-    </header>
   )
 }
 

@@ -7,6 +7,23 @@ export function todayISO(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(new Date())
 }
 
+// Current Karachi time as HH:MM (24h), for the "Now" buttons.
+export function nowTimeHHMM(): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date())
+}
+
+// YYYY-MM-DD plus n days. Works on the calendar date only, so no DST/timezone drift.
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
 // "Thu 17 Dec" for a YYYY-MM-DD date (the date itself, no timezone shift).
 export function formatShort(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
