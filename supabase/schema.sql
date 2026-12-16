@@ -26,6 +26,12 @@ alter table daily_logs add column if not exists snack_note text check (char_leng
 alter table daily_logs add column if not exists deep_block_minutes smallint
   check (deep_block_minutes between 1 and 1440);
 
+-- added later: morning run (distance always stored in km)
+alter table daily_logs add column if not exists run_km numeric(5,2)
+  check (run_km > 0 and run_km < 1000);
+alter table daily_logs add column if not exists run_minutes smallint
+  check (run_minutes between 1 and 1440);
+
 -- weekly log, week_start is always a Monday
 create table if not exists weekly_logs (
   id uuid primary key default gen_random_uuid(),
@@ -50,6 +56,8 @@ alter table settings add column if not exists weight_unit text not null default 
   check (weight_unit in ('kg', 'lb'));
 alter table settings add column if not exists time_format text not null default '24h'
   check (time_format in ('24h', '12h'));
+alter table settings add column if not exists distance_unit text not null default 'km'
+  check (distance_unit in ('km', 'mi'));
 
 -- keep updated_at current
 create or replace function set_updated_at() returns trigger as $$

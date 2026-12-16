@@ -22,11 +22,13 @@ export type DailyRow = {
   deep_block_minutes: number | null
   deep_block_note: string | null
   energy_3pm: number | null
+  run_km: number | string | null // numeric may arrive as a string
+  run_minutes: number | null
 }
 
 export const DAILY_COLUMNS =
   'log_date, wake_time, meal_1_time, meal_1_note, meal_2_time, meal_2_note, meal_3_time, meal_3_note, ' +
-  'snack_time, snack_note, deep_block_done, deep_block_minutes, deep_block_note, energy_3pm'
+  'snack_time, snack_note, deep_block_done, deep_block_minutes, deep_block_note, energy_3pm, run_km, run_minutes'
 
 export type TargetStatus = 'Met' | 'Missed' | 'In progress' | 'n/a' | 'No data'
 
@@ -43,6 +45,8 @@ export type WeekSummary = {
   deepBlocks: number
   deepMinutes: number
   avgEnergy: number | null
+  runDays: number
+  runKm: number
 }
 
 // Meal count = filled meal time fields (0 to 3). The snack never counts.
@@ -58,8 +62,14 @@ export function isLogged(r: DailyRow): boolean {
     r.snack_time != null ||
     Boolean(r.meal_1_note || r.meal_2_note || r.meal_3_note || r.snack_note) ||
     r.deep_block_done != null ||
-    r.energy_3pm != null
+    r.energy_3pm != null ||
+    hasRun(r)
   )
+}
+
+// A run counts if either distance or duration was logged.
+export function hasRun(r: DailyRow): boolean {
+  return r.run_km != null || r.run_minutes != null
 }
 
 // Window is inclusive: 07:00 and 09:00 both count.
@@ -119,5 +129,7 @@ export function summarizeWeek(
     deepBlocks: days.filter((r) => r.deep_block_done === true).length,
     deepMinutes: days.reduce((s, r) => s + (r.deep_block_done === true ? (r.deep_block_minutes ?? 0) : 0), 0),
     avgEnergy: energies.length ? Math.round((energies.reduce((s, e) => s + e, 0) / energies.length) * 10) / 10 : null,
+    runDays: days.filter(hasRun).length,
+    runKm: Math.round(days.reduce((s, r) => s + (r.run_km == null ? 0 : Number(r.run_km)), 0) * 100) / 100,
   }
 }

@@ -7,7 +7,7 @@ import Today from './Today'
 import Week from './Week'
 import Settings from './Settings'
 import ExportButton from './Export'
-import { DEFAULT_TIME_FORMAT, DEFAULT_WEIGHT_UNIT, type AppSettings } from './units'
+import { DEFAULT_PREFS, type AppSettings } from './units'
 
 // Charts are heavy: load them only when Analytics is first opened, so Today opens fast.
 const Analytics = lazy(() => import('./Analytics'))
@@ -45,7 +45,7 @@ function Main({ userId }: { userId: string }) {
     setStatus('loading')
     const { data, error } = await supabase
       .from('settings')
-      .select('program_start_date, weight_unit, time_format')
+      .select('program_start_date, weight_unit, distance_unit, time_format')
       .maybeSingle()
     if (error) {
       setError(error.message)
@@ -79,7 +79,7 @@ function Main({ userId }: { userId: string }) {
     return (
       <StartDateSetup
         onSaved={(d) => {
-          setSettings({ program_start_date: d, weight_unit: DEFAULT_WEIGHT_UNIT, time_format: DEFAULT_TIME_FORMAT })
+          setSettings({ program_start_date: d, ...DEFAULT_PREFS })
           setStatus('ready')
         }}
       />
@@ -100,7 +100,7 @@ function Main({ userId }: { userId: string }) {
         }`}
       >
         <div hidden={tab !== 'today'}>
-          <Today userId={userId} startDate={settings.program_start_date} />
+          <Today userId={userId} startDate={settings.program_start_date} distanceUnit={settings.distance_unit} />
         </div>
         <div hidden={tab !== 'week'}>
           <Week userId={userId} settings={settings} active={tab === 'week'} />

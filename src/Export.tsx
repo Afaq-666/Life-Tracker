@@ -46,7 +46,7 @@ export async function buildExport(settings: AppSettings) {
     exported_at: toKarachiISO(new Date()),
     timezone: TIMEZONE,
     program_start_date: start,
-    units: { weight: 'kg', time: '24h' },
+    units: { weight: 'kg', distance: 'km', time: '24h' },
     targets: {
       wake_window: `${WAKE_WINDOW_START}-${WAKE_WINDOW_END}`,
       wake_target_from_week: WAKE_TARGET_FROM_WEEK,
@@ -72,6 +72,8 @@ export async function buildExport(settings: AppSettings) {
         deep_block_minutes: r.deep_block_minutes,
         deep_block_note: r.deep_block_note,
         energy_3pm: r.energy_3pm,
+        run_km: r.run_km == null ? null : Number(r.run_km),
+        run_minutes: r.run_minutes,
         created_at: toKarachiISO(r.created_at),
         updated_at: toKarachiISO(r.updated_at),
       }

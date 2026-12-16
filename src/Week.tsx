@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import Header, { HeaderArrow } from './Header'
-import { SectionLabel, friendlyError } from './ui'
+import { NumberBox, SectionLabel, friendlyError } from './ui'
 import { addDays, formatWeekRange, todayISO, weekNumber, weekStartOf } from './dates'
 import { DAILY_COLUMNS, summarizeWeek, type DailyRow, type WeekSummary } from './stats'
-import { formatTime, kgToUnit, unitToKg, type AppSettings } from './units'
+import { formatDistance, formatTime, kgToUnit, unitToKg, type AppSettings } from './units'
 
 type Form = { weight: string; job_applications: string }
 const EMPTY: Form = { weight: '', job_applications: '' }
@@ -257,35 +257,6 @@ export default function Week({
   )
 }
 
-function NumberBox({
-  label,
-  value,
-  onChange,
-  suffix,
-  decimal,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  suffix?: string
-  decimal?: boolean
-}) {
-  return (
-    <label className="glass-input flex h-11 w-32 shrink-0 items-center rounded-xl pr-3">
-      <input
-        type="text"
-        inputMode={decimal ? 'decimal' : 'numeric'}
-        aria-label={label}
-        placeholder="0"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-full w-full min-w-0 bg-transparent pl-3 text-right text-base outline-none"
-      />
-      {suffix && <span className="pl-1 text-sm text-zinc-500">{suffix}</span>}
-    </label>
-  )
-}
-
 function SummaryCard({
   summary,
   error,
@@ -308,6 +279,7 @@ function SummaryCard({
     ['Meal target', s.mealTarget],
     ['Deep blocks', s.deepMinutes ? `${s.deepBlocks} · ${s.deepMinutes} min` : String(s.deepBlocks)],
     ['Avg energy', s.avgEnergy == null ? '–' : s.avgEnergy.toFixed(1)],
+    ['Runs', s.runKm ? `${s.runDays} · ${formatDistance(s.runKm, settings.distance_unit)}` : String(s.runDays)],
   ]
   return (
     <section className="glass mt-4 rounded-3xl p-4">

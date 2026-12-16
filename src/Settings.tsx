@@ -45,6 +45,7 @@ export default function Settings({
       .update({
         program_start_date: form.program_start_date,
         weight_unit: form.weight_unit,
+        distance_unit: form.distance_unit,
         time_format: form.time_format,
       })
       .eq('user_id', userId)
@@ -102,6 +103,18 @@ export default function Settings({
 
           <section className="glass flex items-center gap-2 rounded-3xl p-3">
             <span className="flex-1 px-1">
+              <SectionLabel>Run distance</SectionLabel>
+            </span>
+            <Choice selected={form.distance_unit === 'km'} onClick={() => set('distance_unit', 'km')}>
+              km
+            </Choice>
+            <Choice selected={form.distance_unit === 'mi'} onClick={() => set('distance_unit', 'mi')}>
+              mi
+            </Choice>
+          </section>
+
+          <section className="glass flex items-center gap-2 rounded-3xl p-3">
+            <span className="flex-1 px-1">
               <SectionLabel>Time</SectionLabel>
             </span>
             <Choice selected={form.time_format === '24h'} onClick={() => set('time_format', '24h')}>
@@ -113,7 +126,7 @@ export default function Settings({
           </section>
 
           <p className="px-1 text-xs text-zinc-500">
-            Units change only what you see. Data is always saved in kg and 24-hour time, and the export uses those too.
+            Units change only what you see. Data is always saved in kg, km and 24-hour time, and the export uses those too.
             Time pickers follow your phone's own clock setting.
           </p>
 

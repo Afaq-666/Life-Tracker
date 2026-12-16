@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import Header, { HeaderArrow } from './Header'
-import { Choice, SectionLabel, friendlyError } from './ui'
+import { Choice, NumberBox, SectionLabel, friendlyError } from './ui'
 import { addDays, formatShort, nowTimeHHMM, todayISO } from './dates'
-import { DEEP_BLOCK_MINUTES_MAX, DEEP_BLOCK_NOTE_MAX, MEAL_NOTE_MAX, MEALS_PER_DAY } from './targets'
+import { DEEP_BLOCK_MINUTES_MAX, DEEP_BLOCK_NOTE_MAX, MEAL_NOTE_MAX, MEALS_PER_DAY, RUN_KM_MAX, RUN_MINUTES_MAX } from './targets'
+import { DAILY_COLUMNS } from './stats'
+import { distanceInput, unitToKm, type DistanceUnit } from './units'
 
 // Form values as the inputs hold them ('' = empty).
 type Form = {
@@ -20,6 +22,8 @@ type Form = {
   deep_block_minutes: string
   deep_block_note: string
   energy_3pm: number | null
+  run_distance: string // in the display unit
+  run_minutes: string
 }
 
 const EMPTY: Form = {
@@ -36,6 +40,8 @@ const EMPTY: Form = {
   deep_block_minutes: '',
   deep_block_note: '',
   energy_3pm: null,
+  run_distance: '',
+  run_minutes: '',
 }
 
 type NoteKey = 'meal_1_note' | 'meal_2_note' | 'meal_3_note' | 'snack_note'
@@ -49,17 +55,24 @@ const MEAL_SLOTS: Slot[] = [
 ]
 const SNACK_SLOT: Slot = { label: 'Snack', time: 'snack_time', note: 'snack_note' }
 
-const COLUMNS = Object.keys(EMPTY).join(', ')
-
 // Postgres returns "08:10:00"; the time input wants "08:10".
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
 
-export default function Today({ userId, startDate }: { userId: string; startDate: string }) {
+export default function Today({
+  userId,
+  startDate,
+  distanceUnit,
+}: {
+  userId: string
+  startDate: string
+  distanceUnit: DistanceUnit
+}) {
   const [today, setToday] = useState(todayISO)
   const [date, setDate] = useState(today)
   const [form, setForm] = useState<Form>(EMPTY)
   const [saved, setSaved] = useState<Form>(EMPTY) // what the database holds for this date
   const [openNotes, setOpenNotes] = useState<NoteKey[]>([]) // empty notes opened with "+ note"
+  const [savedRunKm, setSavedRunKm] = useState<number | null>(null) // exact stored km, so mi round-trips don't drift
   const [mealRows, setMealRows] = useState(0) // meal slots shown (0 to 3)
   const [snackRow, setSnackRow] = useState(false)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -80,7 +93,7 @@ export default function Today({ userId, startDate }: { userId: string; startDate
     setSaveError('')
     supabase
       .from('daily_logs')
-      .select(COLUMNS)
+      .select(DAILY_COLUMNS)
       .eq('log_date', date)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -107,8 +120,11 @@ export default function Today({ userId, startDate }: { userId: string; startDate
               deep_block_minutes: row.deep_block_minutes == null ? '' : String(row.deep_block_minutes),
               deep_block_note: row.deep_block_note ?? '',
               energy_3pm: row.energy_3pm,
+              run_distance: row.run_km == null ? '' : distanceInput(Number(row.run_km), distanceUnit),
+              run_minutes: row.run_minutes == null ? '' : String(row.run_minutes),
             }
           : EMPTY
+        setSavedRunKm(row?.run_km == null ? null : Number(row.run_km))
         setForm(loaded)
         setSaved(loaded)
         setOpenNotes([])
@@ -120,7 +136,7 @@ export default function Today({ userId, startDate }: { userId: string; startDate
     return () => {
       cancelled = true
     }
-  }, [date, reloadKey])
+  }, [date, reloadKey, distanceUnit])
 
   // If the app is reopened on a new day, move "today" forward (unless you're mid-edit).
   const todayRef = useRef(today)
@@ -221,6 +237,30 @@ export default function Today({ userId, startDate }: { userId: string; startDate
     }
     const note = (v: string) => v.trim() || null
 
+    // Run distance: typed in km or mi, stored in km. Unchanged value keeps the exact stored km.
+    let runKm: number | null = null
+    const dist = form.run_distance.trim().replace(',', '.')
+    if (dist !== '') {
+      if (form.run_distance === saved.run_distance && savedRunKm != null) {
+        runKm = savedRunKm
+      } else {
+        const n = Number(dist)
+        runKm = Math.round(unitToKm(n, distanceUnit) * 100) / 100
+        if (!Number.isFinite(n) || n <= 0 || runKm <= 0 || runKm > RUN_KM_MAX) {
+          setSaveError(`Run distance must be a number above 0 ${distanceUnit}.`)
+          return
+        }
+      }
+    }
+    let runMinutes: number | null = null
+    if (form.run_minutes.trim() !== '') {
+      runMinutes = Number(form.run_minutes)
+      if (!Number.isInteger(runMinutes) || runMinutes < 1 || runMinutes > RUN_MINUTES_MAX) {
+        setSaveError(`Run minutes must be a whole number from 1 to ${RUN_MINUTES_MAX}.`)
+        return
+      }
+    }
+
     setSaving(true)
     setSaveError('')
     const row = {
@@ -240,6 +280,8 @@ export default function Today({ userId, startDate }: { userId: string; startDate
       deep_block_minutes: minutes,
       deep_block_note: deepYes ? deepNote : null,
       energy_3pm: form.energy_3pm,
+      run_km: runKm,
+      run_minutes: runMinutes,
     }
     const { error } = await supabase.from('daily_logs').upsert(row, { onConflict: 'user_id,log_date' })
     setSaving(false)
@@ -256,7 +298,10 @@ export default function Today({ userId, startDate }: { userId: string; startDate
       snack_note: row.snack_note ?? '',
       deep_block_minutes: minutes == null ? '' : String(minutes),
       deep_block_note: row.deep_block_note ?? '',
+      run_distance: runKm == null ? '' : distanceInput(runKm, distanceUnit),
+      run_minutes: runMinutes == null ? '' : String(runMinutes),
     }
+    setSavedRunKm(runKm)
     setForm(stored)
     setSaved(stored)
     setJustSaved(true)
@@ -311,6 +356,27 @@ export default function Today({ userId, startDate }: { userId: string; startDate
           >
             <section className="glass rounded-3xl p-3">
               <TimeRow label="Wake" value={form.wake_time} onChange={(v) => set('wake_time', v)} />
+            </section>
+
+            <section className="glass flex items-center gap-2 rounded-3xl p-3">
+              <span className="min-w-0 flex-1 px-1">
+                <SectionLabel>Morning run</SectionLabel>
+              </span>
+              <NumberBox
+                label={`Run distance in ${distanceUnit}`}
+                value={form.run_distance}
+                onChange={(v) => set('run_distance', v)}
+                suffix={distanceUnit}
+                decimal
+                width="w-28"
+              />
+              <NumberBox
+                label="Run duration in minutes"
+                value={form.run_minutes}
+                onChange={(v) => set('run_minutes', v)}
+                suffix="min"
+                width="w-24"
+              />
             </section>
 
             <section className="glass flex flex-col gap-2 rounded-3xl p-3">

@@ -5,7 +5,7 @@ import { friendlyError } from './ui'
 import { addDays, formatShort, formatWeekRange, todayISO, weekNumber, weekStartOf } from './dates'
 import { DAILY_COLUMNS, isLogged, mealCount, summarizeWeek, toMinutes, type DailyRow, type WeekSummary } from './stats'
 import { AppsChart, EnergyChart, MealsChart, WakeChart, WeightChart, type DayPoint, type WeekPoint } from './Charts'
-import { formatTime, formatWeight, kgToUnit, type AppSettings } from './units'
+import { formatDistance, formatTime, formatWeight, kgToUnit, type AppSettings } from './units'
 
 type Range = '4w' | 'all'
 type WeeklyRow = { week_start: string; weight_kg: number | string | null; job_applications: number | null }
@@ -160,7 +160,7 @@ function SummaryTable({
   weekly: Map<string, WeeklyRow>
   settings: AppSettings
 }) {
-  const head = ['Days logged', 'Wake in window', 'Avg wake', 'Wake target', '3-meal days', 'Meal target', 'Deep blocks', 'Avg energy', 'Weight', 'Applications']
+  const head = ['Days logged', 'Wake in window', 'Avg wake', 'Wake target', '3-meal days', 'Meal target', 'Deep blocks', 'Avg energy', 'Run days', 'Run distance', 'Weight', 'Applications']
   return (
     <section className="glass overflow-hidden rounded-3xl">
       <h3 className="px-4 pt-4 pb-2 text-sm font-medium text-zinc-700">Weekly summary</h3>
@@ -188,6 +188,8 @@ function SummaryTable({
                 s.mealTarget,
                 s.deepMinutes ? `${s.deepBlocks} · ${s.deepMinutes} min` : String(s.deepBlocks),
                 s.avgEnergy == null ? '–' : s.avgEnergy.toFixed(1),
+                String(s.runDays),
+                s.runKm ? formatDistance(s.runKm, settings.distance_unit) : '–',
                 w?.weight_kg == null ? '–' : formatWeight(Number(w.weight_kg), settings.weight_unit),
                 w?.job_applications == null ? '–' : String(w.job_applications),
               ]
