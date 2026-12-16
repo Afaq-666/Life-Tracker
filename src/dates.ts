@@ -24,6 +24,15 @@ export function addDays(iso: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+// A timestamp as ISO 8601 in Karachi time, e.g. "2026-12-16T22:44:00+05:00".
+// Asia/Karachi is a fixed UTC+5 (no daylight saving), so a fixed offset is exact.
+export function toKarachiISO(ts: string | Date): string {
+  // Postgres sends microseconds (".123456"); trim to milliseconds so every browser parses it.
+  const input = typeof ts === 'string' ? ts.replace(/(\.\d{3})\d+/, '$1') : ts
+  const ms = new Date(input).getTime() + 5 * 3_600_000
+  return `${new Date(ms).toISOString().slice(0, 19)}+05:00`
+}
+
 // Monday of the week (Mon to Sun) containing this date.
 export function weekStartOf(iso: string): string {
   const day = new Date(`${iso}T00:00:00Z`).getUTCDay() // 0 = Sunday

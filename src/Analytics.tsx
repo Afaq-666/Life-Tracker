@@ -119,13 +119,27 @@ export default function Analytics({ settings, active }: { settings: AppSettings;
       ) : !daily ? (
         <div className="glass rounded-3xl p-5 text-sm text-zinc-500">Loading…</div>
       ) : (
-        <div className="flex flex-col gap-3">
-          <SummaryTable summaries={summaries} weekly={weeklyByStart} settings={settings} />
-          <WakeChart data={dayPoints} timeFormat={settings.time_format} />
-          <MealsChart data={dayPoints} />
-          <EnergyChart data={dayPoints} />
-          <WeightChart data={weekPoints} unit={settings.weight_unit} />
-          <AppsChart data={weekPoints} />
+        // Phone: one column. Tablet: 2 columns, wake chart full width.
+        // Desktop: daily charts three across, weekly charts two across.
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
+          <div className="md:col-span-2 xl:col-span-6">
+            <SummaryTable summaries={summaries} weekly={weeklyByStart} settings={settings} />
+          </div>
+          <div className="md:col-span-2 xl:col-span-2">
+            <WakeChart data={dayPoints} timeFormat={settings.time_format} />
+          </div>
+          <div className="xl:col-span-2">
+            <MealsChart data={dayPoints} />
+          </div>
+          <div className="xl:col-span-2">
+            <EnergyChart data={dayPoints} />
+          </div>
+          <div className="xl:col-span-3">
+            <WeightChart data={weekPoints} unit={settings.weight_unit} />
+          </div>
+          <div className="xl:col-span-3">
+            <AppsChart data={weekPoints} />
+          </div>
         </div>
       )}
     </>

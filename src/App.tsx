@@ -6,6 +6,7 @@ import StartDateSetup from './StartDateSetup'
 import Today from './Today'
 import Week from './Week'
 import Settings from './Settings'
+import ExportButton from './Export'
 import { DEFAULT_TIME_FORMAT, DEFAULT_WEIGHT_UNIT, type AppSettings } from './units'
 
 // Charts are heavy: load them only when Analytics is first opened, so Today opens fast.
@@ -89,7 +90,15 @@ function Main({ userId }: { userId: string }) {
   return (
     <div className="min-h-dvh">
       {/* Top and bottom padding clear the floating header and tab pill. */}
-      <main className="mx-auto w-full max-w-md px-4 pt-[calc(env(safe-area-inset-top)+5rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)]">
+      {/* Analytics goes wide on bigger screens; the forms stay phone-width. */}
+      <main
+        className={`mx-auto w-full px-4 pt-[calc(env(safe-area-inset-top)+5rem)] ${
+          tab === 'analytics' && !showSettings
+            ? // extra room so Export / Settings / Log out sit well clear of the tab pill
+              'max-w-md pb-[calc(env(safe-area-inset-bottom)+9rem)] md:max-w-6xl md:px-6'
+            : 'max-w-md pb-[calc(env(safe-area-inset-bottom)+6.5rem)]'
+        }`}
+      >
         <div hidden={tab !== 'today'}>
           <Today userId={userId} startDate={settings.program_start_date} />
         </div>
@@ -111,7 +120,11 @@ function Main({ userId }: { userId: string }) {
                   <Analytics settings={settings} active={tab === 'analytics' && !showSettings} />
                 </Suspense>
               )}
-              <footer className="mt-6 grid grid-cols-2 gap-2">
+              {/* Phone: Export full width, Settings + Log out below. Wider: all three in one row. */}
+              <footer className="mt-6 grid grid-cols-2 items-start gap-2 md:mx-auto md:max-w-2xl md:grid-cols-3">
+                <div className="col-span-2 md:col-span-1">
+                  <ExportButton settings={settings} />
+                </div>
                 <button
                   onClick={() => setShowSettings(true)}
                   className="glass-btn flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-medium text-zinc-700"
@@ -136,7 +149,10 @@ function Main({ userId }: { userId: string }) {
       <TabBar
         tab={tab}
         onChange={(t) => {
-          if (t === 'analytics') setAnalyticsOpened(true)
+          if (t === 'analytics') {
+            setAnalyticsOpened(true)
+            setShowSettings(false) // tapping Analytics always shows Analytics, even from Settings
+          }
           setTab(t)
         }}
       />
