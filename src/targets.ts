@@ -1,0 +1,10 @@
+// All targets in one place. Change here, not in components.
+
+export const WAKE_WINDOW_START = '07:00'
+export const WAKE_WINDOW_END = '09:00' // inclusive
+export const WAKE_TARGET_FROM_WEEK = 3
+
+export const MEALS_PER_DAY = 3
+export const MIN_THREE_MEAL_DAYS_PER_WEEK = 6
+
+export const DEEP_BLOCK_NOTE_MAX = 200

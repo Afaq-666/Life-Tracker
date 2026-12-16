@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* Minimal neutral-grey glass look. All glass styles live here. */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply text-zinc-900 antialiased;
+  background-color: #ececee;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Soft grey shapes behind everything so the frosted panels have something to blur.
+   A fixed layer instead of background-attachment: fixed, which iOS ignores. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(38rem 28rem at 0% 0%, #ffffff 0%, transparent 65%),
+    radial-gradient(30rem 26rem at 100% 25%, #c9c9cf 0%, transparent 60%),
+    radial-gradient(34rem 26rem at 10% 75%, #d6d6db 0%, transparent 60%),
+    radial-gradient(28rem 22rem at 95% 100%, #fafafa 0%, transparent 60%);
+}
+
+@utility glass {
+  background-color: rgb(255 255 255 / 0.45);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.65);
+  box-shadow:
+    0 8px 32px rgb(24 24 27 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+/* Secondary button: frosted, presses in slightly. */
+@utility glass-btn {
+  background-color: rgb(255 255 255 / 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    0 2px 8px rgb(24 24 27 / 0.06),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
+  transition: background-color 120ms, transform 120ms;
+  &:active {
+    background-color: rgb(255 255 255 / 0.75);
+    transform: scale(0.97);
+  }
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+/* Primary button (Save, Log in): dark smoked glass. */
+@utility glass-btn-primary {
+  color: #fff;
+  background-color: rgb(24 24 27 / 0.82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(255 255 255 / 0.15);
+  box-shadow:
+    0 6px 18px rgb(24 24 27 / 0.18),
+    inset 0 1px 0 rgb(255 255 255 / 0.15);
+  transition: background-color 120ms, transform 120ms;
+  &:active {
+    background-color: rgb(24 24 27 / 0.95);
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+@utility glass-input {
+  background-color: rgb(255 255 255 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow: inset 0 1px 2px rgb(24 24 27 / 0.06);
+  outline: none;
+  &:focus {
+    background-color: rgb(255 255 255 / 0.85);
+    border-color: rgb(161 161 170);
+  }
+}
