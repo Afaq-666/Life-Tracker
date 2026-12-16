@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import Login from './Login'
 import StartDateSetup from './StartDateSetup'
 import Today from './Today'
 import Week from './Week'
-import Header, { HeaderTitle } from './Header'
 import Settings from './Settings'
 import { DEFAULT_TIME_FORMAT, DEFAULT_WEIGHT_UNIT, type AppSettings } from './units'
+
+// Charts are heavy: load them only when Analytics is first opened, so Today opens fast.
+const Analytics = lazy(() => import('./Analytics'))
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -36,6 +38,7 @@ function Main({ userId }: { userId: string }) {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('today')
   const [showSettings, setShowSettings] = useState(false)
+  const [analyticsOpened, setAnalyticsOpened] = useState(false)
 
   async function loadSettings() {
     setStatus('loading')
@@ -103,15 +106,26 @@ function Main({ userId }: { userId: string }) {
             />
           ) : (
             <>
-              <Header>
-                <HeaderTitle>Analytics</HeaderTitle>
-              </Header>
-              <div className="glass rounded-3xl p-5 text-zinc-600">Analytics comes in step 4.</div>
-              <footer className="mt-10 flex justify-center gap-2 text-sm text-zinc-500">
-                <button onClick={() => setShowSettings(true)} className="p-3 underline">
+              {analyticsOpened && (
+                <Suspense fallback={<div className="glass rounded-3xl p-5 text-sm text-zinc-500">Loading…</div>}>
+                  <Analytics settings={settings} active={tab === 'analytics' && !showSettings} />
+                </Suspense>
+              )}
+              <footer className="mt-6 grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setShowSettings(true)}
+                  className="glass-btn flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-medium text-zinc-700"
+                >
+                  <GearIcon />
                   Settings
                 </button>
-                <button onClick={() => supabase.auth.signOut()} className="p-3 underline">
+                <button
+                  onClick={() => {
+                    if (window.confirm('Log out of Daily Tracker?')) supabase.auth.signOut()
+                  }}
+                  className="glass-btn flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-medium text-zinc-700"
+                >
+                  <LogoutIcon />
                   Log out
                 </button>
               </footer>
@@ -119,8 +133,45 @@ function Main({ userId }: { userId: string }) {
           )}
         </div>
       </main>
-      <TabBar tab={tab} onChange={setTab} />
+      <TabBar
+        tab={tab}
+        onChange={(t) => {
+          if (t === 'analytics') setAnalyticsOpened(true)
+          setTab(t)
+        }}
+      />
     </div>
+  )
+}
+
+const iconProps = {
+  width: 18,
+  height: 18,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+} as const
+
+function GearIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  )
+}
+
+function LogoutIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
   )
 }
 

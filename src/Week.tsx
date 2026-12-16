@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import Header, { HeaderArrow } from './Header'
 import { SectionLabel, friendlyError } from './ui'
 import { addDays, formatWeekRange, todayISO, weekNumber, weekStartOf } from './dates'
-import { DAILY_COLUMNS, summarizeWeek, type DailyRow, type WeekSummary } from './analytics'
+import { DAILY_COLUMNS, summarizeWeek, type DailyRow, type WeekSummary } from './stats'
 import { formatTime, kgToUnit, unitToKg, type AppSettings } from './units'
 
 type Form = { weight: string; job_applications: string }
