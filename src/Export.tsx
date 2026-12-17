@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { supabase } from './supabase'
 import { friendlyError } from './ui'
-import { TIMEZONE, todayISO, toKarachiISO, weekNumber } from './dates'
+import { TIMEZONE, addDays, todayISO, toKarachiISO, weekNumber } from './dates'
 import { DAILY_COLUMNS, mealCount, type DailyRow } from './stats'
 import {
+  CALIBRATION_DAYS,
+  ENERGY_CHECKINS,
   MEALS_PER_DAY,
   MIN_THREE_MEAL_DAYS_PER_WEEK,
   WAKE_TARGET_FROM_WEEK,
@@ -53,6 +55,13 @@ export async function buildExport(settings: AppSettings) {
       meals_per_day: MEALS_PER_DAY,
       min_three_meal_days_per_week: MIN_THREE_MEAL_DAYS_PER_WEEK,
     },
+    energy_calibration: settings.calibration_start
+      ? {
+          start: settings.calibration_start,
+          end: addDays(settings.calibration_start, CALIBRATION_DAYS - 1),
+          checkins: ENERGY_CHECKINS.map((c) => ({ field: c.key, time: c.time })),
+        }
+      : null,
     daily: daily.map((r) => {
       const meals = [
         { slot: 1, time: hhmm(r.meal_1_time), ate: r.meal_1_note },
@@ -72,6 +81,8 @@ export async function buildExport(settings: AppSettings) {
         deep_block_minutes: r.deep_block_minutes,
         deep_block_note: r.deep_block_note,
         energy_3pm: r.energy_3pm,
+        energy_1030: r.energy_1030,
+        energy_2100: r.energy_2100,
         run_km: r.run_km == null ? null : Number(r.run_km),
         run_minutes: r.run_minutes,
         created_at: toKarachiISO(r.created_at),

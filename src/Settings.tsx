@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from './supabase'
 import Header, { HeaderArrow } from './Header'
 import { Choice, SectionLabel, friendlyError } from './ui'
-import { todayISO } from './dates'
+import { addDays, formatShort, todayISO } from './dates'
+import { CALIBRATION_DAYS, ENERGY_CHECKINS } from './targets'
 import { formatTime, type AppSettings } from './units'
 
 // Opened from the Analytics footer. Units only change display; data is stored in kg / 24h.
@@ -47,6 +48,7 @@ export default function Settings({
         weight_unit: form.weight_unit,
         distance_unit: form.distance_unit,
         time_format: form.time_format,
+        calibration_start: form.calibration_start,
       })
       .eq('user_id', userId)
     setSaving(false)
@@ -99,6 +101,45 @@ export default function Settings({
             <Choice selected={form.weight_unit === 'lb'} onClick={() => set('weight_unit', 'lb')}>
               lb
             </Choice>
+          </section>
+
+          <section className="glass flex flex-col gap-1.5 rounded-3xl p-3">
+            <span className="px-1">
+              <SectionLabel>Energy calibration</SectionLabel>
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                aria-label="Calibration start date"
+                min={form.program_start_date}
+                value={form.calibration_start ?? ''}
+                onChange={(e) => set('calibration_start', e.target.value || null)}
+                className="glass-input h-11 min-w-0 flex-1 rounded-xl px-3 text-base"
+              />
+              {form.calibration_start ? (
+                <button
+                  type="button"
+                  onClick={() => set('calibration_start', null)}
+                  className="glass-btn h-11 shrink-0 rounded-xl px-3 text-sm font-medium"
+                >
+                  Clear
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => set('calibration_start', today)}
+                  className="glass-btn h-11 shrink-0 rounded-xl px-3 text-sm font-medium"
+                >
+                  Start today
+                </button>
+              )}
+            </div>
+            <span className="px-1 text-xs text-zinc-500">
+              {form.calibration_start
+                ? `${CALIBRATION_DAYS} days, ${formatShort(form.calibration_start)} to ${formatShort(addDays(form.calibration_start, CALIBRATION_DAYS - 1))}. `
+                : `${CALIBRATION_DAYS} days from the date you pick. `}
+              Rate energy 1–5 at {ENERGY_CHECKINS.map((c) => c.label).join(', ')} on Today.
+            </span>
           </section>
 
           <section className="glass flex items-center gap-2 rounded-3xl p-3">

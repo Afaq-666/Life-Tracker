@@ -180,3 +180,71 @@ export function AppsChart({ data }: { data: WeekPoint[] }) {
     </ChartCard>
   )
 }
+
+// ---------- Energy calibration: three check-ins per day ----------
+
+export type CalPoint = {
+  label: string // "18 Dec"
+  energy_1030: number | null
+  energy_3pm: number | null
+  energy_2100: number | null
+}
+
+// Validated categorical slots 1-3 (blue, orange, aqua). On the grey glass they sit below 3:1
+// contrast, so each line also gets its own dash pattern, and the legend shows both.
+export const CAL_SERIES = [
+  { key: 'energy_1030', label: '10:30', color: '#257de0', dash: undefined },
+  { key: 'energy_3pm', label: '3pm', color: '#f47230', dash: '6 4' },
+  { key: 'energy_2100', label: '9pm', color: '#00b894', dash: '2 3' },
+] as const
+
+function LegendSwatch({ color, dash }: { color: string; dash?: string }) {
+  return (
+    <svg width="22" height="8" aria-hidden>
+      <line x1="1" y1="4" x2="21" y2="4" stroke={color} strokeWidth="2" strokeDasharray={dash} strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function CalibrationChart({ data }: { data: CalPoint[] }) {
+  return (
+    <section className="glass rounded-3xl p-4">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-medium text-zinc-700">Energy by time of day</h3>
+        <div className="flex gap-3 text-xs text-zinc-600">
+          {CAL_SERIES.map((s) => (
+            <span key={s.key} className="flex items-center gap-1">
+              <LegendSwatch color={s.color} dash={s.dash} />
+              {s.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="h-52">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke={GRID} />
+            <XAxis dataKey="label" {...axisProps} minTickGap={16} />
+            <YAxis {...axisProps} domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} allowDecimals={false} width={28} />
+            <Tooltip {...tooltipStyle} />
+            {CAL_SERIES.map((s) => (
+              <Line
+                key={s.key}
+                dataKey={s.key}
+                name={s.label}
+                type="linear"
+                stroke={s.color}
+                strokeWidth={2}
+                strokeDasharray={s.dash}
+                dot={{ r: 3.5, fill: s.color, strokeWidth: 0 }}
+                activeDot={{ r: 5, fill: s.color, stroke: '#fff', strokeWidth: 2 }}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
+  )
+}

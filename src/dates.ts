@@ -33,6 +33,13 @@ export function toKarachiISO(ts: string | Date): string {
   return `${new Date(ms).toISOString().slice(0, 19)}+05:00`
 }
 
+// Day number (1-based) of `iso` within a window starting at `start`, or null if outside it.
+export function dayInWindow(iso: string, start: string | null, length: number): number | null {
+  if (!start || iso < start) return null
+  const n = Math.round((Date.parse(iso) - Date.parse(start)) / 86_400_000) + 1
+  return n <= length ? n : null
+}
+
 // Monday of the week (Mon to Sun) containing this date.
 export function weekStartOf(iso: string): string {
   const day = new Date(`${iso}T00:00:00Z`).getUTCDay() // 0 = Sunday

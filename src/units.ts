@@ -10,6 +10,7 @@ export type AppSettings = {
   weight_unit: WeightUnit
   distance_unit: DistanceUnit
   time_format: TimeFormat
+  calibration_start: string | null // energy calibration start date, if any
 }
 
 // Must match the column defaults in supabase/schema.sql.
@@ -17,6 +18,7 @@ export const DEFAULT_PREFS: Omit<AppSettings, 'program_start_date'> = {
   weight_unit: 'kg',
   distance_unit: 'km',
   time_format: '24h',
+  calibration_start: null,
 }
 
 const KG_PER_LB = 0.45359237

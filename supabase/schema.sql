@@ -32,6 +32,10 @@ alter table daily_logs add column if not exists run_km numeric(5,2)
 alter table daily_logs add column if not exists run_minutes smallint
   check (run_minutes between 1 and 1440);
 
+-- added later: energy calibration check-ins (energy_3pm is the existing 3pm one)
+alter table daily_logs add column if not exists energy_1030 smallint check (energy_1030 between 1 and 5);
+alter table daily_logs add column if not exists energy_2100 smallint check (energy_2100 between 1 and 5);
+
 -- weekly log, week_start is always a Monday
 create table if not exists weekly_logs (
   id uuid primary key default gen_random_uuid(),
@@ -58,6 +62,9 @@ alter table settings add column if not exists time_format text not null default 
   check (time_format in ('24h', '12h'));
 alter table settings add column if not exists distance_unit text not null default 'km'
   check (distance_unit in ('km', 'mi'));
+
+-- energy calibration: 14 days from this date (null = no calibration)
+alter table settings add column if not exists calibration_start date;
 
 -- keep updated_at current
 create or replace function set_updated_at() returns trigger as $$

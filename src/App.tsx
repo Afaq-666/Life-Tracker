@@ -64,7 +64,7 @@ function Main({ userId }: { userId: string }) {
     setStatus('loading')
     const { data, error } = await supabase
       .from('settings')
-      .select('program_start_date, weight_unit, distance_unit, time_format')
+      .select('program_start_date, weight_unit, distance_unit, time_format, calibration_start')
       .maybeSingle()
     if (error) {
       setError(error.message)
@@ -119,7 +119,9 @@ function Main({ userId }: { userId: string }) {
         }`}
       >
         <div hidden={tab !== 'today'}>
-          <Today userId={userId} startDate={settings.program_start_date} distanceUnit={settings.distance_unit} />
+          <Today userId={userId} startDate={settings.program_start_date} distanceUnit={settings.distance_unit}
+            calibrationStart={settings.calibration_start}
+          />
         </div>
         <div hidden={tab !== 'week'}>
           <Week userId={userId} settings={settings} active={tab === 'week'} />

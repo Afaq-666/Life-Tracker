@@ -4,6 +4,7 @@ import Header from './Header'
 import { friendlyError } from './ui'
 import { addDays, formatShort, formatWeekRange, todayISO, weekNumber, weekStartOf } from './dates'
 import { DAILY_COLUMNS, isLogged, mealCount, summarizeWeek, toMinutes, type DailyRow, type WeekSummary } from './stats'
+import CalibrationSection from './Calibration'
 import { AppsChart, EnergyChart, MealsChart, WakeChart, WeightChart, type DayPoint, type WeekPoint } from './Charts'
 import { formatDistance, formatTime, formatWeight, kgToUnit, type AppSettings } from './units'
 
@@ -125,6 +126,7 @@ export default function Analytics({ settings, active }: { settings: AppSettings;
           <div className="md:col-span-2 xl:col-span-6">
             <SummaryTable summaries={summaries} weekly={weeklyByStart} settings={settings} />
           </div>
+          <CalibrationSection settings={settings} active={active} />
           <div className="md:col-span-2 xl:col-span-2">
             <WakeChart data={dayPoints} timeFormat={settings.time_format} />
           </div>

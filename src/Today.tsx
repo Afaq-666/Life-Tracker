@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import Header, { HeaderArrow } from './Header'
 import { Choice, NumberBox, SectionLabel, friendlyError } from './ui'
-import { addDays, formatShort, nowTimeHHMM, todayISO } from './dates'
-import { DEEP_BLOCK_MINUTES_MAX, DEEP_BLOCK_NOTE_MAX, MEAL_NOTE_MAX, MEALS_PER_DAY, RUN_KM_MAX, RUN_MINUTES_MAX } from './targets'
+import { addDays, dayInWindow, formatShort, nowTimeHHMM, todayISO } from './dates'
+import { DEEP_BLOCK_MINUTES_MAX, DEEP_BLOCK_NOTE_MAX, MEAL_NOTE_MAX, MEALS_PER_DAY, RUN_KM_MAX, RUN_MINUTES_MAX, CALIBRATION_DAYS, ENERGY_CHECKINS } from './targets'
 import { DAILY_COLUMNS } from './stats'
 import { distanceInput, unitToKm, type DistanceUnit } from './units'
 
@@ -22,6 +22,8 @@ type Form = {
   deep_block_minutes: string
   deep_block_note: string
   energy_3pm: number | null
+  energy_1030: number | null
+  energy_2100: number | null
   run_distance: string // in the display unit
   run_minutes: string
 }
@@ -40,6 +42,8 @@ const EMPTY: Form = {
   deep_block_minutes: '',
   deep_block_note: '',
   energy_3pm: null,
+  energy_1030: null,
+  energy_2100: null,
   run_distance: '',
   run_minutes: '',
 }
@@ -62,10 +66,12 @@ export default function Today({
   userId,
   startDate,
   distanceUnit,
+  calibrationStart,
 }: {
   userId: string
   startDate: string
   distanceUnit: DistanceUnit
+  calibrationStart: string | null
 }) {
   const [today, setToday] = useState(todayISO)
   const [date, setDate] = useState(today)
@@ -120,6 +126,8 @@ export default function Today({
               deep_block_minutes: row.deep_block_minutes == null ? '' : String(row.deep_block_minutes),
               deep_block_note: row.deep_block_note ?? '',
               energy_3pm: row.energy_3pm,
+              energy_1030: row.energy_1030,
+              energy_2100: row.energy_2100,
               run_distance: row.run_km == null ? '' : distanceInput(Number(row.run_km), distanceUnit),
               run_minutes: row.run_minutes == null ? '' : String(row.run_minutes),
             }
@@ -280,6 +288,8 @@ export default function Today({
       deep_block_minutes: minutes,
       deep_block_note: deepYes ? deepNote : null,
       energy_3pm: form.energy_3pm,
+      energy_1030: form.energy_1030,
+      energy_2100: form.energy_2100,
       run_km: runKm,
       run_minutes: runMinutes,
     }
@@ -311,6 +321,10 @@ export default function Today({
 
   const mealCount = [form.meal_1_time, form.meal_2_time, form.meal_3_time].filter(Boolean).length
   const isToday = date === today
+  // During the calibration window show all three check-ins; otherwise just 3pm
+  // (plus any extra check-in that already has a value, so it is never hidden while set).
+  const calibrationDay = dayInWindow(date, calibrationStart, CALIBRATION_DAYS)
+  const energyRows = ENERGY_CHECKINS.filter((c) => c.key === 'energy_3pm' || calibrationDay != null || form[c.key] != null)
 
   return (
     <>
@@ -478,23 +492,33 @@ export default function Today({
               )}
             </section>
 
-            <section className="glass flex flex-col gap-2 rounded-3xl p-3">
-              <span className="px-1">
-                <SectionLabel>Energy at 3pm</SectionLabel>
-              </span>
-              <div className="grid grid-cols-5 gap-2">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Choice
-                    key={n}
-                    wide
-                    selected={form.energy_3pm === n}
-                    onClick={() => set('energy_3pm', form.energy_3pm === n ? null : n)}
-                  >
-                    {n}
-                  </Choice>
+            {energyRows.length === 1 ? (
+              <section className="glass flex flex-col gap-2 rounded-3xl p-3">
+                <span className="px-1">
+                  <SectionLabel>Energy at 3pm</SectionLabel>
+                </span>
+                <EnergyButtons value={form.energy_3pm} onChange={(v) => set('energy_3pm', v)} />
+              </section>
+            ) : (
+              <section className="glass flex flex-col gap-2 rounded-3xl p-3">
+                <div className="flex items-baseline justify-between px-1">
+                  <SectionLabel>Energy</SectionLabel>
+                  {calibrationDay && (
+                    <span className="text-xs text-zinc-500">
+                      Calibration day {calibrationDay}/{CALIBRATION_DAYS}
+                    </span>
+                  )}
+                </div>
+                {energyRows.map((c) => (
+                  <div key={c.key} className="flex items-center gap-2">
+                    <span className="w-12 shrink-0 px-1 text-sm text-zinc-600">{c.label}</span>
+                    <div className="flex-1">
+                      <EnergyButtons value={form[c.key]} onChange={(v) => set(c.key, v)} />
+                    </div>
+                  </div>
                 ))}
-              </div>
-            </section>
+              </section>
+            )}
 
             <button type="submit" className="glass-btn-primary h-12 rounded-2xl font-medium">
               {saving ? 'Saving…' : justSaved ? 'Saved ✓' : 'Save'}
@@ -571,6 +595,19 @@ function MealRow({
           className="glass-input ml-[4.5rem] h-10 rounded-xl px-3 text-base"
         />
       )}
+    </div>
+  )
+}
+
+// Five buttons 1–5. Tapping the selected one again clears it.
+function EnergyButtons({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <div className="grid grid-cols-5 gap-2">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Choice key={n} wide selected={value === n} onClick={() => onChange(value === n ? null : n)}>
+          {n}
+        </Choice>
+      ))}
     </div>
   )
 }
