@@ -3,21 +3,30 @@ import { supabase } from './supabase'
 import Header, { HeaderArrow } from './Header'
 import { Choice, NumberBox, SectionLabel, friendlyError } from './ui'
 import { addDays, dayInWindow, formatShort, nowTimeHHMM, todayISO } from './dates'
-import { DEEP_BLOCK_MINUTES_MAX, DEEP_BLOCK_NOTE_MAX, MEAL_NOTE_MAX, MEALS_PER_DAY, RUN_KM_MAX, RUN_MINUTES_MAX, CALIBRATION_DAYS, ENERGY_CHECKINS } from './targets'
-import { DAILY_COLUMNS } from './stats'
+import {
+  CALIBRATION_DAYS,
+  DEEP_BLOCK_MINUTES_MAX,
+  DEEP_BLOCK_NOTE_MAX,
+  ENERGY_CHECKINS,
+  MEAL_ENTRIES_MAX,
+  MEAL_NOTE_MAX,
+  MEALS_PER_DAY,
+  RUN_KM_MAX,
+  RUN_MINUTES_MAX,
+} from './targets'
+import { DAILY_COLUMNS, type MealEntry } from './stats'
 import { distanceInput, unitToKm, type DistanceUnit } from './units'
+
+// One meal or snack on screen. `id` is only a list key for this screen, never stored.
+type MealItem = { id: string; kind: 'meal' | 'snack'; time: string; note: string }
+
+let nextMealId = 0
+const newMealId = () => `m${nextMealId++}`
 
 // Form values as the inputs hold them ('' = empty).
 type Form = {
   wake_time: string
-  meal_1_time: string
-  meal_1_note: string
-  meal_2_time: string
-  meal_2_note: string
-  meal_3_time: string
-  meal_3_note: string
-  snack_time: string
-  snack_note: string
+  meals: MealItem[]
   deep_block_done: boolean | null
   deep_block_minutes: string
   deep_block_note: string
@@ -30,14 +39,7 @@ type Form = {
 
 const EMPTY: Form = {
   wake_time: '',
-  meal_1_time: '',
-  meal_1_note: '',
-  meal_2_time: '',
-  meal_2_note: '',
-  meal_3_time: '',
-  meal_3_note: '',
-  snack_time: '',
-  snack_note: '',
+  meals: [],
   deep_block_done: null,
   deep_block_minutes: '',
   deep_block_note: '',
@@ -48,19 +50,28 @@ const EMPTY: Form = {
   run_minutes: '',
 }
 
-type NoteKey = 'meal_1_note' | 'meal_2_note' | 'meal_3_note' | 'snack_note'
-type Slot = { label: string; time: 'meal_1_time' | 'meal_2_time' | 'meal_3_time' | 'snack_time'; note: NoteKey }
-
-// Fixed slots in the database (max 3 meals + 1 snack); the screen shows only the ones in use.
-const MEAL_SLOTS: Slot[] = [
-  { label: 'Meal 1', time: 'meal_1_time', note: 'meal_1_note' },
-  { label: 'Meal 2', time: 'meal_2_time', note: 'meal_2_note' },
-  { label: 'Meal 3', time: 'meal_3_time', note: 'meal_3_note' },
-]
-const SNACK_SLOT: Slot = { label: 'Snack', time: 'snack_time', note: 'snack_note' }
-
 // Postgres returns "08:10:00"; the time input wants "08:10".
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
+
+// Stored list -> screen items.
+function toItems(meals: MealEntry[] | null | undefined): MealItem[] {
+  return (meals ?? []).map((m) => ({ id: newMealId(), kind: m.kind, time: hhmm(m.time), note: m.note ?? '' }))
+}
+
+// Drop empty rows and sort by time (rows without a time keep their order, at the end).
+function cleanItems(items: MealItem[]): MealItem[] {
+  return items
+    .map((m) => ({ ...m, note: m.note.trim() }))
+    .filter((m) => m.time || m.note)
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => {
+      if (a.m.time && b.m.time) return a.m.time < b.m.time ? -1 : a.m.time > b.m.time ? 1 : a.i - b.i
+      if (a.m.time) return -1
+      if (b.m.time) return 1
+      return a.i - b.i
+    })
+    .map(({ m }) => m)
+}
 
 export default function Today({
   userId,
@@ -77,10 +88,8 @@ export default function Today({
   const [date, setDate] = useState(today)
   const [form, setForm] = useState<Form>(EMPTY)
   const [saved, setSaved] = useState<Form>(EMPTY) // what the database holds for this date
-  const [openNotes, setOpenNotes] = useState<NoteKey[]>([]) // empty notes opened with "+ note"
+  const [openNotes, setOpenNotes] = useState<string[]>([]) // meal ids whose empty note was opened with "+ note"
   const [savedRunKm, setSavedRunKm] = useState<number | null>(null) // exact stored km, so mi round-trips don't drift
-  const [mealRows, setMealRows] = useState(0) // meal slots shown (0 to 3)
-  const [snackRow, setSnackRow] = useState(false)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -114,14 +123,7 @@ export default function Today({
         const loaded: Form = row
           ? {
               wake_time: hhmm(row.wake_time),
-              meal_1_time: hhmm(row.meal_1_time),
-              meal_1_note: row.meal_1_note ?? '',
-              meal_2_time: hhmm(row.meal_2_time),
-              meal_2_note: row.meal_2_note ?? '',
-              meal_3_time: hhmm(row.meal_3_time),
-              meal_3_note: row.meal_3_note ?? '',
-              snack_time: hhmm(row.snack_time),
-              snack_note: row.snack_note ?? '',
+              meals: toItems(row.meals),
               deep_block_done: row.deep_block_done,
               deep_block_minutes: row.deep_block_minutes == null ? '' : String(row.deep_block_minutes),
               deep_block_note: row.deep_block_note ?? '',
@@ -136,9 +138,6 @@ export default function Today({
         setForm(loaded)
         setSaved(loaded)
         setOpenNotes([])
-        // Show every slot up to the last one with something in it.
-        setMealRows(MEAL_SLOTS.reduce((n, s, i) => (loaded[s.time] || loaded[s.note] ? i + 1 : n), 0))
-        setSnackRow(Boolean(loaded.snack_time || loaded.snack_note))
         setLoadState('ready')
       })
     return () => {
@@ -193,38 +192,20 @@ export default function Today({
     setJustSaved(false)
   }
 
-  // New meal gets the current time when logging today; for past days you pick the time.
-  function addMeal() {
-    if (mealRows >= MEAL_SLOTS.length) return
-    set(MEAL_SLOTS[mealRows].time, date === today ? nowTimeHHMM() : '')
-    setMealRows(mealRows + 1)
+  // New meal or snack gets the current time when logging today; for past days you pick the time.
+  function addEntry(kind: MealItem['kind']) {
+    if (form.meals.length >= MEAL_ENTRIES_MAX) return
+    set('meals', [...form.meals, { id: newMealId(), kind, time: date === today ? nowTimeHHMM() : '', note: '' }])
   }
 
-  // Remove a meal and move later meals up, so slots stay in order with no gaps.
-  function removeMeal(index: number) {
-    setForm((f) => {
-      const next = { ...f }
-      for (let i = index; i < MEAL_SLOTS.length; i++) {
-        const from = MEAL_SLOTS[i + 1]
-        next[MEAL_SLOTS[i].time] = from ? f[from.time] : ''
-        next[MEAL_SLOTS[i].note] = from ? f[from.note] : ''
-      }
-      return next
-    })
-    setOpenNotes((n) => n.filter((k) => k === 'snack_note'))
-    setMealRows((r) => r - 1)
+  function updateEntry(id: string, patch: Partial<Pick<MealItem, 'time' | 'note'>>) {
+    setForm((f) => ({ ...f, meals: f.meals.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))
     setJustSaved(false)
   }
 
-  function addSnack() {
-    set('snack_time', date === today ? nowTimeHHMM() : '')
-    setSnackRow(true)
-  }
-
-  function removeSnack() {
-    setForm((f) => ({ ...f, snack_time: '', snack_note: '' }))
-    setOpenNotes((n) => n.filter((k) => k !== 'snack_note'))
-    setSnackRow(false)
+  function removeEntry(id: string) {
+    setForm((f) => ({ ...f, meals: f.meals.filter((m) => m.id !== id) }))
+    setOpenNotes((n) => n.filter((k) => k !== id))
     setJustSaved(false)
   }
 
@@ -243,7 +224,11 @@ export default function Today({
         return
       }
     }
-    const note = (v: string) => v.trim() || null
+    const meals = cleanItems(form.meals)
+    if (meals.length > MEAL_ENTRIES_MAX) {
+      setSaveError(`At most ${MEAL_ENTRIES_MAX} meals and snacks per day.`)
+      return
+    }
 
     // Run distance: typed in km or mi, stored in km. Unchanged value keeps the exact stored km.
     let runKm: number | null = null
@@ -275,14 +260,17 @@ export default function Today({
       user_id: userId,
       log_date: date,
       wake_time: form.wake_time || null,
-      meal_1_time: form.meal_1_time || null,
-      meal_1_note: note(form.meal_1_note),
-      meal_2_time: form.meal_2_time || null,
-      meal_2_note: note(form.meal_2_note),
-      meal_3_time: form.meal_3_time || null,
-      meal_3_note: note(form.meal_3_note),
-      snack_time: form.snack_time || null,
-      snack_note: note(form.snack_note),
+      meals: meals.map((m): MealEntry => ({ kind: m.kind, time: m.time || null, note: m.note || null })),
+      // The old fixed meal columns are retired: clear them so the one-time copy in
+      // schema.sql can never bring back a meal removed here.
+      meal_1_time: null,
+      meal_1_note: null,
+      meal_2_time: null,
+      meal_2_note: null,
+      meal_3_time: null,
+      meal_3_note: null,
+      snack_time: null,
+      snack_note: null,
       deep_block_done: form.deep_block_done,
       // Minutes and note only belong to a "Yes" deep block.
       deep_block_minutes: minutes,
@@ -302,10 +290,7 @@ export default function Today({
     // Mirror exactly what was stored so "unsaved changes" resets.
     const stored: Form = {
       ...form,
-      meal_1_note: row.meal_1_note ?? '',
-      meal_2_note: row.meal_2_note ?? '',
-      meal_3_note: row.meal_3_note ?? '',
-      snack_note: row.snack_note ?? '',
+      meals, // cleaned and sorted, same ids so open notes stay open
       deep_block_minutes: minutes == null ? '' : String(minutes),
       deep_block_note: row.deep_block_note ?? '',
       run_distance: runKm == null ? '' : distanceInput(runKm, distanceUnit),
@@ -319,7 +304,14 @@ export default function Today({
     savedTimer.current = window.setTimeout(() => setJustSaved(false), 2000)
   }
 
-  const mealCount = [form.meal_1_time, form.meal_2_time, form.meal_3_time].filter(Boolean).length
+  const mealCount = form.meals.filter((m) => m.kind === 'meal').length
+  const snackCount = form.meals.length - mealCount
+  // Number meals and snacks separately in screen order: Meal 1, Snack 1, Meal 2…
+  const labels = new Map<string, string>()
+  {
+    const n = { meal: 0, snack: 0 }
+    for (const m of form.meals) labels.set(m.id, `${m.kind === 'meal' ? 'Meal' : 'Snack'} ${++n[m.kind]}`)
+  }
   const isToday = date === today
   // During the calibration window show all three check-ins; otherwise just 3pm
   // (plus any extra check-in that already has a value, so it is never hidden while set).
@@ -398,41 +390,28 @@ export default function Today({
                 <SectionLabel>Meals</SectionLabel>
                 <span className="text-sm text-zinc-500">
                   {mealCount}/{MEALS_PER_DAY}
+                  {snackCount > 0 && ` · ${snackCount} snack${snackCount === 1 ? '' : 's'}`}
                 </span>
               </div>
-              {MEAL_SLOTS.slice(0, mealRows).map((slot, i) => (
+              {form.meals.map((m) => (
                 <MealRow
-                  key={slot.time}
-                  slot={slot}
-                  form={form}
-                  noteOpen={openNotes.includes(slot.note)}
-                  onChange={set}
-                  onOpenNote={() => setOpenNotes((n) => [...n, slot.note])}
-                  onRemove={() => removeMeal(i)}
+                  key={m.id}
+                  item={m}
+                  label={labels.get(m.id) ?? ''}
+                  noteOpen={openNotes.includes(m.id)}
+                  onChange={(patch) => updateEntry(m.id, patch)}
+                  onOpenNote={() => setOpenNotes((n) => [...n, m.id])}
+                  onRemove={() => removeEntry(m.id)}
                 />
               ))}
-              {snackRow && (
-                <MealRow
-                  slot={SNACK_SLOT}
-                  form={form}
-                  noteOpen={openNotes.includes('snack_note')}
-                  onChange={set}
-                  onOpenNote={() => setOpenNotes((n) => [...n, 'snack_note'])}
-                  onRemove={removeSnack}
-                />
-              )}
-              {(mealRows < MEAL_SLOTS.length || !snackRow) && (
+              {form.meals.length < MEAL_ENTRIES_MAX && (
                 <div className="flex gap-2">
-                  {mealRows < MEAL_SLOTS.length && (
-                    <button type="button" onClick={addMeal} className="glass-btn h-11 flex-1 rounded-xl text-sm font-medium">
-                      + Meal
-                    </button>
-                  )}
-                  {!snackRow && (
-                    <button type="button" onClick={addSnack} className="glass-btn h-11 flex-1 rounded-xl text-sm font-medium">
-                      + Snack
-                    </button>
-                  )}
+                  <button type="button" onClick={() => addEntry('meal')} className="glass-btn h-11 flex-1 rounded-xl text-sm font-medium">
+                    + Meal
+                  </button>
+                  <button type="button" onClick={() => addEntry('snack')} className="glass-btn h-11 flex-1 rounded-xl text-sm font-medium">
+                    + Snack
+                  </button>
                 </div>
               )}
             </section>
@@ -534,48 +513,48 @@ export default function Today({
 
 // One meal or snack: label (tap for "+ note"), time, remove; note line underneath once used.
 function MealRow({
-  slot,
-  form,
+  item,
+  label,
   noteOpen,
   onChange,
   onOpenNote,
   onRemove,
 }: {
-  slot: Slot
-  form: Form
+  item: MealItem
+  label: string
   noteOpen: boolean
-  onChange: (key: Slot['time'] | NoteKey, value: string) => void
+  onChange: (patch: Partial<Pick<MealItem, 'time' | 'note'>>) => void
   onOpenNote: () => void
   onRemove: () => void
 }) {
-  const note = form[slot.note]
+  const note = item.note
   const noteShown = noteOpen || note !== ''
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
         {noteShown ? (
-          <span className="w-16 shrink-0 px-1 text-sm text-zinc-600">{slot.label}</span>
+          <span className="w-16 shrink-0 px-1 text-sm text-zinc-600">{label}</span>
         ) : (
           <button
             type="button"
             onClick={onOpenNote}
-            aria-label={`${slot.label}: add what you ate`}
+            aria-label={`${label}: add what you ate`}
             className="flex h-11 w-16 shrink-0 flex-col items-start justify-center rounded-xl px-1 text-left active:bg-white/50"
           >
-            <span className="text-sm leading-tight text-zinc-600">{slot.label}</span>
+            <span className="text-sm leading-tight text-zinc-600">{label}</span>
             <span className="text-xs leading-tight text-zinc-400">+ note</span>
           </button>
         )}
         <input
           type="time"
-          aria-label={`${slot.label} time`}
-          value={form[slot.time]}
-          onChange={(e) => onChange(slot.time, e.target.value)}
+          aria-label={`${label} time`}
+          value={item.time}
+          onChange={(e) => onChange({ time: e.target.value })}
           className="glass-input h-11 min-w-0 flex-1 appearance-none rounded-xl px-3 text-base"
         />
         <button
           type="button"
-          aria-label={`Remove ${slot.label}`}
+          aria-label={`Remove ${label}`}
           onClick={onRemove}
           className="glass-btn h-11 w-11 shrink-0 rounded-xl text-lg text-zinc-600"
         >
@@ -585,13 +564,13 @@ function MealRow({
       {noteShown && (
         <input
           type="text"
-          aria-label={`What you ate for ${slot.label}`}
+          aria-label={`What you ate for ${label}`}
           maxLength={MEAL_NOTE_MAX}
           placeholder="What did you eat?"
           // Focus only when just opened by tap, not when a saved note loads.
           autoFocus={note === ''}
           value={note}
-          onChange={(e) => onChange(slot.note, e.target.value)}
+          onChange={(e) => onChange({ note: e.target.value })}
           className="glass-input ml-[4.5rem] h-10 rounded-xl px-3 text-base"
         />
       )}

@@ -20,5 +20,6 @@ export type EnergyKey = (typeof ENERGY_CHECKINS)[number]['key']
 export const DEEP_BLOCK_NOTE_MAX = 200
 export const DEEP_BLOCK_MINUTES_MAX = 1440
 export const MEAL_NOTE_MAX = 200
+export const MEAL_ENTRIES_MAX = 30 // meals + snacks per day (matches the schema check)
 export const RUN_MINUTES_MAX = 1440
 export const RUN_KM_MAX = 999.99 // numeric(5,2)

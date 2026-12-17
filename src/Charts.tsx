@@ -116,7 +116,8 @@ export function MealsChart({ data }: { data: DayPoint[] }) {
       <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} />
         <XAxis dataKey="label" {...axisProps} minTickGap={16} />
-        <YAxis {...axisProps} domain={[0, 3]} ticks={[0, 1, 2, 3]} allowDecimals={false} width={28} />
+        {/* At least 0–3 (the daily target), taller on days with more meals. */}
+        <YAxis {...axisProps} domain={[0, (max: number) => Math.max(3, max)]} allowDecimals={false} width={28} />
         <Tooltip {...tooltipStyle} cursor={{ fill: 'rgba(24,24,27,0.05)' }} formatter={(v) => [String(v), 'Meals']} />
         <Bar dataKey="meals" {...barProps} />
       </BarChart>

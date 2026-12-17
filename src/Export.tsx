@@ -63,20 +63,18 @@ export async function buildExport(settings: AppSettings) {
         }
       : null,
     daily: daily.map((r) => {
-      const meals = [
-        { slot: 1, time: hhmm(r.meal_1_time), ate: r.meal_1_note },
-        { slot: 2, time: hhmm(r.meal_2_time), ate: r.meal_2_note },
-        { slot: 3, time: hhmm(r.meal_3_time), ate: r.meal_3_note },
-      ]
+      const entries = r.meals ?? []
+      const pick = (kind: 'meal' | 'snack') =>
+        entries.filter((m) => m.kind === kind).map((m) => ({ time: hhmm(m.time), ate: m.note }))
+      const meals = pick('meal')
       return {
         date: r.log_date,
         week: weekNumber(r.log_date, start),
         wake_time: hhmm(r.wake_time),
         meal_times: meals.map((m) => m.time).filter((t): t is string => t != null),
         meal_count: mealCount(r),
-        meals: meals.filter((m) => m.time || m.ate),
-        snack_time: hhmm(r.snack_time),
-        snack_ate: r.snack_note,
+        meals,
+        snacks: pick('snack'),
         deep_block_done: r.deep_block_done,
         deep_block_minutes: r.deep_block_minutes,
         deep_block_note: r.deep_block_note,

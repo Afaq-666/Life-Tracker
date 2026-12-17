@@ -22,7 +22,7 @@ create table if not exists daily_logs (
 alter table daily_logs add column if not exists meal_1_note text check (char_length(meal_1_note) <= 200);
 alter table daily_logs add column if not exists meal_2_note text check (char_length(meal_2_note) <= 200);
 alter table daily_logs add column if not exists meal_3_note text check (char_length(meal_3_note) <= 200);
-alter table daily_logs add column if not exists snack_note text check (char_length(snack_note) <= 200);
+alter table daily_logs add column if not exists snack_note text check (char_length(snack_note) <= 201);
 alter table daily_logs add column if not exists deep_block_minutes smallint
   check (deep_block_minutes between 1 and 1440);
 
@@ -35,6 +35,37 @@ alter table daily_logs add column if not exists run_minutes smallint
 -- added later: energy calibration check-ins (energy_3pm is the existing 3pm one)
 alter table daily_logs add column if not exists energy_1030 smallint check (energy_1030 between 1 and 5);
 alter table daily_logs add column if not exists energy_2100 smallint check (energy_2100 between 1 and 5);
+
+-- added later: any number of meals and snacks per day, as one list:
+--   [{"kind": "meal" | "snack", "time": "HH:MM" | null, "note": text | null}, ...]
+-- The older meal_1..3 / snack columns are kept as a backup but no longer used by the app.
+alter table daily_logs add column if not exists meals jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(meals) = 'array' and jsonb_array_length(meals) <= 30);
+
+-- one-time copy of the old fixed meal/snack columns into the list.
+-- Only rows whose list is still empty and whose old columns hold data; the app clears the
+-- old columns on every save, so re-running this never brings back a removed meal.
+update daily_logs d set meals = (
+  select coalesce(jsonb_agg(m.item order by m.ord), '[]'::jsonb)
+  from (
+    select 1 as ord, jsonb_build_object('kind', 'meal', 'time', to_char(d.meal_1_time, 'HH24:MI'), 'note', d.meal_1_note) as item
+      where d.meal_1_time is not null or d.meal_1_note is not null
+    union all
+    select 2, jsonb_build_object('kind', 'meal', 'time', to_char(d.meal_2_time, 'HH24:MI'), 'note', d.meal_2_note)
+      where d.meal_2_time is not null or d.meal_2_note is not null
+    union all
+    select 3, jsonb_build_object('kind', 'meal', 'time', to_char(d.meal_3_time, 'HH24:MI'), 'note', d.meal_3_note)
+      where d.meal_3_time is not null or d.meal_3_note is not null
+    union all
+    select 4, jsonb_build_object('kind', 'snack', 'time', to_char(d.snack_time, 'HH24:MI'), 'note', d.snack_note)
+      where d.snack_time is not null or d.snack_note is not null
+  ) m
+)
+where d.meals = '[]'::jsonb
+  and (d.meal_1_time is not null or d.meal_1_note is not null
+    or d.meal_2_time is not null or d.meal_2_note is not null
+    or d.meal_3_time is not null or d.meal_3_note is not null
+    or d.snack_time is not null or d.snack_note is not null);
 
 -- weekly log, week_start is always a Monday
 create table if not exists weekly_logs (

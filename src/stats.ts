@@ -10,17 +10,13 @@ import {
   WAKE_WINDOW_START,
 } from './targets'
 
+// One meal or snack, as stored in daily_logs.meals (jsonb list).
+export type MealEntry = { kind: 'meal' | 'snack'; time: string | null; note: string | null }
+
 export type DailyRow = {
   log_date: string
   wake_time: string | null
-  meal_1_time: string | null
-  meal_1_note: string | null
-  meal_2_time: string | null
-  meal_2_note: string | null
-  meal_3_time: string | null
-  meal_3_note: string | null
-  snack_time: string | null
-  snack_note: string | null
+  meals: MealEntry[]
   deep_block_done: boolean | null
   deep_block_minutes: number | null
   deep_block_note: string | null
@@ -32,8 +28,8 @@ export type DailyRow = {
 }
 
 export const DAILY_COLUMNS =
-  'log_date, wake_time, meal_1_time, meal_1_note, meal_2_time, meal_2_note, meal_3_time, meal_3_note, ' +
-  'snack_time, snack_note, deep_block_done, deep_block_minutes, deep_block_note, energy_3pm, energy_1030, energy_2100, run_km, run_minutes'
+  'log_date, wake_time, meals, deep_block_done, deep_block_minutes, deep_block_note, ' +
+  'energy_3pm, energy_1030, energy_2100, run_km, run_minutes'
 
 export type TargetStatus = 'Met' | 'Missed' | 'In progress' | 'n/a' | 'No data'
 
@@ -54,18 +50,20 @@ export type WeekSummary = {
   runKm: number
 }
 
-// Meal count = filled meal time fields (0 to 3). The snack never counts.
+// Meal count = number of meals logged that day (any number). Snacks never count.
 export function mealCount(r: DailyRow): number {
-  return [r.meal_1_time, r.meal_2_time, r.meal_3_time].filter(Boolean).length
+  return (r.meals ?? []).filter((m) => m.kind === 'meal').length
+}
+
+export function snackCount(r: DailyRow): number {
+  return (r.meals ?? []).filter((m) => m.kind === 'snack').length
 }
 
 // A day is "logged" if any daily field has something in it.
 export function isLogged(r: DailyRow): boolean {
   return (
     r.wake_time != null ||
-    mealCount(r) > 0 ||
-    r.snack_time != null ||
-    Boolean(r.meal_1_note || r.meal_2_note || r.meal_3_note || r.snack_note) ||
+    (r.meals ?? []).length > 0 ||
     r.deep_block_done != null ||
     r.energy_3pm != null ||
     r.energy_1030 != null ||
@@ -111,7 +109,8 @@ export function summarizeWeek(
   const wakes = days.map((r) => r.wake_time).filter((t): t is string => t != null)
   const inWindow = wakes.filter(isWakeInWindow).length
   const energies = days.map((r) => r.energy_3pm).filter((e): e is number => e != null)
-  const threeMealDays = days.filter((r) => mealCount(r) === MEALS_PER_DAY).length
+  // With any number of meals allowed, a "3-meal day" is one with at least 3 meals.
+  const threeMealDays = days.filter((r) => mealCount(r) >= MEALS_PER_DAY).length
 
   let wakeTarget: TargetStatus
   if (week < WAKE_TARGET_FROM_WEEK) wakeTarget = 'n/a'
